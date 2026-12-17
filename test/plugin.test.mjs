@@ -25,7 +25,7 @@ test("normalizeBaseURL: defaults, /v1 suffix, loopback only", () => {
 test("config hook declares provider and models without tool calling", async () => {
   const cfg = {};
   await hooks.config(cfg);
-  const provider = cfg.provider["muse-web"];
+  const provider = cfg.provider["muse2api"];
   assert.equal(provider.npm, "@ai-sdk/openai-compatible");
   assert.deepEqual(Object.keys(provider.models).sort(), [
     "muse-image",

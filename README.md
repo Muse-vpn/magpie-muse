@@ -4,9 +4,9 @@
 
 | 模型 | 能力 |
 |---|---|
-| `muse-web/muse-spark` | 文本/代码对话，流式透传，支持带图提问 |
-| `muse-web/muse-image` / `muse-image-2.0` | 文生图、参考图编辑（提示词里写 `16:9` 等比例；带图则作为参考图） |
-| `muse-web/muse-video` / `muse-video-2.0` | 文生视频/图生视频（提示词里写 `10秒 16:9`；时长 4–30 秒） |
+| `muse2api/muse-spark` | 文本/代码对话，流式透传，支持带图提问 |
+| `muse2api/muse-image` / `muse-image-2.0` | 文生图、参考图编辑（提示词里写 `16:9` 等比例；带图则作为参考图） |
+| `muse2api/muse-video` / `muse-video-2.0` | 文生视频/图生视频（提示词里写 `10秒 16:9`；时长 4–30 秒） |
 
 > **非官方插件，个人本地自用。** 本插件与 Meta、Muse、Magpie 均无关联。muse2api 通过网页登录态调用 Muse，可能违反 Muse 的服务条款，**账号有被限制或封禁的风险，后果自担**。请用小号试，不要用主号。
 
@@ -25,9 +25,9 @@
 
 ```bash
 magpie plugin add github:Muse-vpn/magpie-muse
-magpie plugin login muse-web        # 填地址（留空默认 http://127.0.0.1:18610/v1）和 MUSE2API_KEY
-magpie plugin                       # 应看到 muse-web 已登录、5 个模型
-magpie provider test muse-web muse-spark
+magpie plugin login muse2api        # 填地址（留空默认 http://127.0.0.1:18610/v1）和 MUSE2API_KEY
+magpie plugin                       # 应看到 muse2api 已登录、5 个模型
+magpie provider test muse2api muse-spark
 ```
 
 也可以在 Magpie 应用里：Plugins → Add a plugin → 填 `github:Muse-vpn/magpie-muse`，然后在供应商行登录。
@@ -88,11 +88,15 @@ npm run check-secrets       # 推送前密钥扫描
 MOCK_PORT=18699 npm run mock &
 sb=$(mktemp -d)
 env HOME=$sb XDG_CONFIG_HOME=$sb/.config XDG_CACHE_HOME=$sb/.cache MAGPIE_ADDR=127.0.0.1:3499 magpie plugin add .
-env HOME=$sb XDG_CONFIG_HOME=$sb/.config XDG_CACHE_HOME=$sb/.cache MAGPIE_ADDR=127.0.0.1:3499 magpie plugin login muse-web
+env HOME=$sb XDG_CONFIG_HOME=$sb/.config XDG_CACHE_HOME=$sb/.cache MAGPIE_ADDR=127.0.0.1:3499 magpie plugin login muse2api
 # 地址填 http://127.0.0.1:18699/v1，key 填 mock-key
-env HOME=$sb XDG_CONFIG_HOME=$sb/.config XDG_CACHE_HOME=$sb/.cache MAGPIE_ADDR=127.0.0.1:3499 magpie provider test muse-web muse-spark
+env HOME=$sb XDG_CONFIG_HOME=$sb/.config XDG_CACHE_HOME=$sb/.cache MAGPIE_ADDR=127.0.0.1:3499 magpie provider test muse2api muse-spark
 ```
 
 ## 许可与致谢
 
 本插件 MIT 许可（见 LICENSE）。它不包含 muse2api 的代码，只通过其公开的 OpenAI 兼容接口通信；muse2api 本身为 MIT 许可（Copyright (c) 2026 MUSE2API Authors），见 NOTICE。插件结构参考了 Magpie 官方插件文档与 magpie-gemini-web 的「连接已有后端」登录方式。
+
+## 与 magpie-muse-web 共存
+
+[magpie-muse-web](https://github.com/JohnWangggg/magpie-muse-web)（provider `muse-web`）自带浏览器引擎、浏览器登录、prompt 工具调用，但只有文本模型 `muse-spark`，不支持生图/生视频。本插件 provider 为 `muse2api`，两者可同时安装：对话与工具调用用 `muse-web/muse-spark`，生图/生视频用 `muse2api/muse-image`、`muse2api/muse-video`。

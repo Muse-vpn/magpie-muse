@@ -8,7 +8,7 @@
 //
 // Unofficial. Personal, local use only. See README.md.
 
-const PROVIDER = "muse-web";
+const PROVIDER = "muse2api";
 const DEFAULT_BASE = "http://127.0.0.1:18610/v1";
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]", "host.docker.internal"]);
 
