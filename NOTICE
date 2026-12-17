@@ -1,0 +1,10 @@
+magpie-muse is an unofficial Magpie provider plugin. It is not affiliated
+with Meta, Muse, or Magpie.
+
+This plugin contains no muse2api code. It talks to a locally running
+muse2api instance over its OpenAI-compatible HTTP API.
+muse2api (https://github.com/czg86389-hub/muse2api) is MIT-licensed:
+Copyright (c) 2026 MUSE2API Authors.
+
+Personal, local use only. Using muse2api may violate Muse's terms of
+service; account restriction or suspension is the user's own risk.

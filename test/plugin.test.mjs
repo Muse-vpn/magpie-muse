@@ -1,0 +1,160 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { MagpieMusePlugin, _internal } from "../index.mjs";
+import { startMock } from "./mock-upstream.mjs";
+
+let mock;
+let hooks;
+let auth;
+
+before(async () => {
+  mock = await startMock({ key: "mock-key" });
+  hooks = await MagpieMusePlugin({});
+  auth = { type: "api", key: "mock-key", metadata: { baseURL: mock.base } };
+});
+after(() => mock.server.close());
+
+test("normalizeBaseURL: defaults, /v1 suffix, loopback only", () => {
+  assert.equal(_internal.normalizeBaseURL(""), "http://127.0.0.1:18610/v1");
+  assert.equal(_internal.normalizeBaseURL("127.0.0.1:18610"), "http://127.0.0.1:18610/v1");
+  assert.equal(_internal.normalizeBaseURL("http://localhost:9999/v1/"), "http://localhost:9999/v1");
+  assert.throws(() => _internal.normalizeBaseURL("http://203.0.113.9:18610/v1"), /只连接本机/);
+  assert.throws(() => _internal.normalizeBaseURL("https://example.com/v1"), /只连接本机/);
+});
+
+test("config hook declares provider and models without tool calling", async () => {
+  const cfg = {};
+  await hooks.config(cfg);
+  const provider = cfg.provider["muse-web"];
+  assert.equal(provider.npm, "@ai-sdk/openai-compatible");
+  assert.deepEqual(Object.keys(provider.models).sort(), [
+    "muse-image",
+    "muse-image-2.0",
+    "muse-spark",
+    "muse-video",
+    "muse-video-2.0",
+  ]);
+  for (const model of Object.values(provider.models)) assert.equal(model.tool_call, false);
+});
+
+test("authorize: saves baseURL+key only after probing the service", async () => {
+  const method = hooks.auth.methods[0];
+  const ok = await method.authorize({ baseURL: mock.base, key: "mock-key" });
+  assert.equal(ok.type, "success");
+  assert.equal(ok.key, "mock-key");
+  assert.equal(ok.metadata.baseURL, mock.base);
+
+  const badKey = await method.authorize({ baseURL: mock.base, key: "wrong" });
+  assert.equal(badKey.type, "failed");
+  assert.match(badKey.error, /拒绝了这个 API key/);
+
+  const offline = await method.authorize({ baseURL: "http://127.0.0.1:9/v1", key: "mock-key" });
+  assert.equal(offline.type, "failed");
+  assert.match(offline.error, /连不上本机 muse2api/);
+
+  const remote = await method.authorize({ baseURL: "http://203.0.113.9:18610/v1", key: "x" });
+  assert.equal(remote.type, "failed");
+  assert.match(remote.error, /只连接本机/);
+});
+
+test("provider.models maps upstream ids with modalities", async () => {
+  const models = await hooks.provider.models({ models: {} }, { auth });
+  assert.equal(models["muse-spark"].capabilities.output.image, false);
+  assert.equal(models["muse-image"].capabilities.output.image, true);
+  assert.equal(models["muse-video"].capabilities.output.video, true);
+  assert.equal(models["muse-spark"].capabilities.toolcall, false);
+});
+
+test("provider.models throws a clear offline error", async () => {
+  const dead = { type: "api", key: "k", metadata: { baseURL: "http://127.0.0.1:9/v1" } };
+  await assert.rejects(() => hooks.provider.models({ models: {} }, { auth: dead }), /连不上本机 muse2api/);
+});
+
+test("loader fetch: streaming chat passes through", async () => {
+  const loader = await hooks.auth.loader(async () => auth);
+  assert.equal(loader.baseURL, mock.base);
+  const res = await loader.fetch(`${mock.base}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "muse-spark",
+      stream: true,
+      messages: [{ role: "user", content: "hi" }],
+    }),
+  });
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.match(text, /你好/);
+  assert.match(text, /\[DONE\]/);
+});
+
+test("loader fetch: image model translates to /images/generations (stream)", async () => {
+  const loader = await hooks.auth.loader(async () => auth);
+  const res = await loader.fetch(`${mock.base}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "muse-image",
+      stream: true,
+      messages: [{ role: "user", content: "画一只柴犬 16:9" }],
+    }),
+  });
+  const text = await res.text();
+  assert.match(text, /img_mock\.webp/);
+  assert.match(text, /\[DONE\]/);
+});
+
+test("loader fetch: video model creates and polls a task (non-stream)", async () => {
+  const loader = await hooks.auth.loader(async () => auth);
+  const res = await loader.fetch(`${mock.base}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "muse-video",
+      stream: false,
+      messages: [{ role: "user", content: "枫叶飘落 10秒 16:9" }],
+    }),
+  });
+  const data = await res.json();
+  assert.match(data.choices[0].message.content, /vid_mock\.mp4/);
+});
+
+test("loader fetch: offline upstream gives a clear 502, not a hang", async () => {
+  const dead = { type: "api", key: "k", metadata: { baseURL: "http://127.0.0.1:9/v1" } };
+  const loader = await hooks.auth.loader(async () => dead);
+  const res = await loader.fetch("http://127.0.0.1:9/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model: "muse-spark", messages: [{ role: "user", content: "hi" }] }),
+  });
+  assert.equal(res.status, 502);
+  const data = await res.json();
+  assert.match(data.error.message, /连不上本机 muse2api/);
+});
+
+test("usage reports the local account pool, and offline clearly", async () => {
+  const ok = await hooks.auth.usage(async () => auth);
+  assert.equal(ok.plan, "本地 muse2api");
+  assert.match(ok.windows[0].display, /1 个账号/);
+  const dead = { type: "api", key: "k", metadata: { baseURL: "http://127.0.0.1:9/v1" } };
+  const off = await hooks.auth.usage(async () => dead);
+  assert.match(off.error, /连不上本机 muse2api/);
+});
+
+test("lastUserTurn and parseVideoHints", () => {
+  const turn = _internal.lastUserTurn([
+    { role: "user", content: "first" },
+    { role: "assistant", content: "ok" },
+    {
+      role: "user",
+      content: [
+        { type: "text", text: "改成夜景" },
+        { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } },
+      ],
+    },
+  ]);
+  assert.equal(turn.text, "改成夜景");
+  assert.equal(turn.images.length, 1);
+  assert.deepEqual(_internal.parseVideoHints("海边 20秒 9:16"), { aspect: "9:16", duration: 20 });
+  assert.equal(_internal.parseVideoHints("99秒").duration, 30);
+});

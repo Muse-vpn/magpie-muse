@@ -1,0 +1,44 @@
+{
+  "description": "Magpie provider plugin for a local muse2api instance (Muse Spark chat, Muse Image, Muse Video). Unofficial, personal local use only.",
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "homepage": "https://github.com/Muse-vpn/magpie-muse#readme",
+  "keywords": [
+    "magpie-plugin",
+    "opencode-plugin",
+    "opencode",
+    "provider",
+    "muse",
+    "muse2api"
+  ],
+  "license": "MIT",
+  "magpie": {
+    "maxConcurrency": 2,
+    "name": "Muse (本地 muse2api)",
+    "summary": {
+      "en": "Use a local muse2api instance in Magpie: Muse Spark chat, Muse Image and Muse Video. Unofficial; personal local use only.",
+      "zh": "在 Magpie 里连接本机 muse2api：Muse Spark 对话、Muse Image 生图、Muse Video 生视频。非官方，个人本地自用。"
+    }
+  },
+  "main": "./index.mjs",
+  "name": "magpie-muse",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Muse-vpn/magpie-muse.git"
+  },
+  "scripts": {
+    "check-secrets": "node scripts/check-secrets.mjs",
+    "mock": "node test/mock-upstream.mjs",
+    "test": "node --test 'test/*.test.mjs'"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
